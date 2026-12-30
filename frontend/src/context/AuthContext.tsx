@@ -47,33 +47,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSession(data.session ?? null);
         setUser(data.session?.user ?? null);
       })
+      .catch((sessionError: unknown) => {
+        if (!isMounted) return;
+        setSession(null);
+        setUser(null);
+        setError(
+          sessionError instanceof Error
+            ? sessionError.message
+            : "Could not check the current session."
+        );
+      })
       .finally(() => {
         if (!isMounted) return;
         setLoading(false);
       });
 
     const { data: subscription } = supabase.auth.onAuthStateChange(
-      async (_event, nextSession) => {
+      (_event, nextSession) => {
         if (!isMounted) return;
         setSession(nextSession);
         setUser(nextSession?.user ?? null);
-        if (nextSession?.user) {
-          const metadata = nextSession.user.user_metadata ?? {};
-          const displayName = buildDisplayName(metadata.first_name, metadata.last_name);
-          if (displayName) {
-            const { data: existing } = await supabase
-              .from("user_profiles")
-              .select("display_name")
-              .eq("user_id", nextSession.user.id)
-              .maybeSingle();
-            if (!existing || !existing.display_name) {
-              await supabase.from("user_profiles").upsert({
-                user_id: nextSession.user.id,
-                display_name: displayName,
-              });
-            }
-          }
-        }
       }
     );
 
