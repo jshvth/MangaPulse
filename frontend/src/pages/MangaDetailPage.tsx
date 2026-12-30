@@ -8,8 +8,8 @@ export function MangaDetailPage() {
   const { id } = useParams();
   const { entries, updateOwned, updateStatus, removeEntry } = useCollection();
   const entry = entries.find((item) => String(item.id) === id);
-  const [ownedInput, setOwnedInput] = useState(entry?.ownedVolumes.toString() ?? "");
   const [ownedSet, setOwnedSet] = useState<Set<number>>(new Set());
+  const [savedOwnedSet, setSavedOwnedSet] = useState<Set<number>>(new Set());
   const [volumeLoading, setVolumeLoading] = useState(false);
   const [volumeError, setVolumeError] = useState<string | null>(null);
   const amazonDomain = import.meta.env.VITE_AMAZON_DOMAIN;
@@ -24,6 +24,10 @@ export function MangaDetailPage() {
     if (!entry) return 0;
     return Math.max(entry.totalVolumes ?? 0, entry.ownedVolumes ?? 0);
   }, [entry?.totalVolumes, entry?.ownedVolumes]);
+
+  const hasOwnedChanges =
+    ownedSet.size !== savedOwnedSet.size ||
+    [...ownedSet].some((volume) => !savedOwnedSet.has(volume));
 
   useEffect(() => {
     if (!entry) return;
@@ -40,8 +44,15 @@ export function MangaDetailPage() {
         if (error) {
           setVolumeError(error.message);
           setOwnedSet(new Set());
+          setSavedOwnedSet(new Set());
         } else {
-          setOwnedSet(new Set((data ?? []).map((row) => row.volume)));
+          const storedVolumes = (data ?? []).map((row) => row.volume);
+          const initialVolumes = storedVolumes.length
+            ? storedVolumes
+            : Array.from({ length: entry.ownedVolumes }, (_, index) => index + 1);
+          const initialSet = new Set(initialVolumes);
+          setOwnedSet(initialSet);
+          setSavedOwnedSet(initialSet);
         }
       })
       .then(() => {
@@ -83,63 +94,61 @@ export function MangaDetailPage() {
     `${entry.title} manga`
   )}`;
 
-  const syncOwnedCount = async (nextSet: Set<number>) => {
-    setOwnedSet(nextSet);
-    await updateOwned(entry.id, nextSet.size);
+  const toggleVolume = (volume: number) => {
+    const next = new Set(ownedSet);
+    if (next.has(volume)) next.delete(volume);
+    else next.add(volume);
+    setOwnedSet(next);
   };
 
-  const toggleVolume = async (volume: number) => {
+  const markAllOwned = () => {
+    if (!entry || volumeMax === 0) return;
+    const volumes = Array.from({ length: volumeMax }, (_, idx) => idx + 1);
+    setOwnedSet(new Set(volumes));
+  };
+
+  const clearOwned = () => {
+    setOwnedSet(new Set());
+  };
+
+  const saveOwnedVolumes = async () => {
     if (!entry) return;
-    const next = new Set(ownedSet);
-    if (next.has(volume)) {
+    setVolumeLoading(true);
+    setVolumeError(null);
+
+    const toAdd = [...ownedSet].filter((volume) => !savedOwnedSet.has(volume));
+    const toRemove = [...savedOwnedSet].filter((volume) => !ownedSet.has(volume));
+
+    if (toAdd.length) {
+      const { error } = await supabase.from("user_manga_volumes").upsert(
+        toAdd.map((volume) => ({ user_manga_id: entry.id, volume })),
+        { onConflict: "user_manga_id,volume" }
+      );
+      if (error) {
+        setVolumeError(error.message);
+        setVolumeLoading(false);
+        return;
+      }
+    }
+
+    if (toRemove.length) {
       const { error } = await supabase
         .from("user_manga_volumes")
         .delete()
         .eq("user_manga_id", entry.id)
-        .eq("volume", volume);
-      if (!error) {
-        next.delete(volume);
-        await syncOwnedCount(next);
+        .in("volume", toRemove);
+      if (error) {
+        setVolumeError(error.message);
+        setVolumeLoading(false);
+        return;
       }
-      return;
     }
 
-    const { error } = await supabase
-      .from("user_manga_volumes")
-      .upsert({ user_manga_id: entry.id, volume }, { onConflict: "user_manga_id,volume" });
-    if (!error) {
-      next.add(volume);
-      await syncOwnedCount(next);
-    }
-  };
-
-  const markAllOwned = async () => {
-    if (!entry || volumeMax === 0) return;
-    setVolumeLoading(true);
-    const volumes = Array.from({ length: volumeMax }, (_, idx) => idx + 1);
-    const payload = volumes.map((volume) => ({ user_manga_id: entry.id, volume }));
-    const { error } = await supabase
-      .from("user_manga_volumes")
-      .upsert(payload, { onConflict: "user_manga_id,volume" });
-    if (error) {
-      setVolumeError(error.message);
+    const saved = await updateOwned(entry.id, ownedSet.size);
+    if (saved) {
+      setSavedOwnedSet(new Set(ownedSet));
     } else {
-      await syncOwnedCount(new Set(volumes));
-    }
-    setVolumeLoading(false);
-  };
-
-  const clearOwned = async () => {
-    if (!entry) return;
-    setVolumeLoading(true);
-    const { error } = await supabase
-      .from("user_manga_volumes")
-      .delete()
-      .eq("user_manga_id", entry.id);
-    if (error) {
-      setVolumeError(error.message);
-    } else {
-      await syncOwnedCount(new Set());
+      setVolumeError("Could not save your volume count. Please try again.");
     }
     setVolumeLoading(false);
   };
@@ -150,7 +159,7 @@ export function MangaDetailPage() {
         ← Back to collection
       </Link>
 
-      <section>
+      <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="glass-card hover-lift reveal rounded-[32px] p-6 md:p-8">
           <div className="flex flex-col gap-6 md:flex-row md:items-center">
             <img
@@ -207,18 +216,12 @@ export function MangaDetailPage() {
             <div className="neo-panel rounded-3xl p-5">
               <p className="label">Update</p>
               <div className="mt-4 grid gap-3">
-                <input
-                  className="input-field"
-                  type="number"
-                  min={0}
-                  value={ownedInput}
-                  onChange={(event) => setOwnedInput(event.target.value)}
-                />
                 <button
                   className="btn-primary"
-                  onClick={() => updateOwned(entry.id, Number(ownedInput) || 0)}
+                  onClick={saveOwnedVolumes}
+                  disabled={volumeLoading || !hasOwnedChanges}
                 >
-                  Save owned volumes
+                  {volumeLoading ? "Saving..." : "Save owned volumes"}
                 </button>
                 <select
                   className="neo-select rounded-2xl px-3 py-3 text-sm"
@@ -244,61 +247,63 @@ export function MangaDetailPage() {
           </div>
         </div>
 
-      </section>
-
-      <section className="glass-card hover-lift reveal rounded-[32px] p-6 md:p-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="label">Volume checklist</p>
-            <h3 className="font-display text-2xl">Mark owned volumes</h3>
-            <p className="text-sm text-ink/60">
-              Track non-sequential volumes (e.g., 1-4 + 8-10).
-            </p>
+        <div className="glass-card hover-lift reveal reveal-delay-1 rounded-[32px] p-6 md:p-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="label">Volume checklist</p>
+              <h3 className="font-display text-2xl">Mark owned volumes</h3>
+              <p className="text-sm text-ink/60">
+                Select your books, then save them in the Update panel.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-sm text-ink/60">
+              <span>
+                Owned: {ownedSet.size}/{volumeMax || "?"}
+              </span>
+              <button className="btn-ghost" onClick={clearOwned} disabled={volumeLoading}>
+                Clear
+              </button>
+              <button className="btn-ghost" onClick={markAllOwned} disabled={volumeLoading}>
+                Mark all
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-3 text-sm text-ink/60">
-            <span>
-              Owned: {ownedSet.size}/{volumeMax || "?"}
-            </span>
-            <button className="btn-ghost" onClick={clearOwned} disabled={volumeLoading}>
-              Clear
-            </button>
-            <button className="btn-primary" onClick={markAllOwned} disabled={volumeLoading}>
-              Mark all
-            </button>
-          </div>
-        </div>
 
-        <div className="mt-6 space-y-4">
-          {volumeError && (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-              {volumeError}
-            </div>
-          )}
-          {volumeMax === 0 && (
-            <div className="neo-panel rounded-2xl p-4 text-sm text-ink/70">
-              Total volumes are not available for this manga yet.
-            </div>
-          )}
-          {volumeMax > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {Array.from({ length: volumeMax }, (_, idx) => idx + 1).map((volume) => {
-                const owned = ownedSet.has(volume);
-                return (
-                  <button
-                    key={volume}
-                    onClick={() => toggleVolume(volume)}
-                    className={`min-w-[44px] rounded-full border px-3 py-2 text-sm font-semibold transition ${
-                      owned
-                        ? "border-accent bg-accent text-white shadow-[0_10px_20px_-16px_rgba(255,61,139,0.8)]"
-                        : "neo-select text-ink/80 hover:border-accent/60"
-                    }`}
-                  >
-                    {volume}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <div className="mt-6 space-y-4">
+            {volumeError && (
+              <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                {volumeError}
+              </div>
+            )}
+            {volumeLoading && (
+              <div className="text-sm text-ink/60">Loading saved volumes...</div>
+            )}
+            {!volumeLoading && volumeMax === 0 && (
+              <div className="neo-panel rounded-2xl p-4 text-sm text-ink/70">
+                Total volumes are not available for this manga yet.
+              </div>
+            )}
+            {!volumeLoading && volumeMax > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {Array.from({ length: volumeMax }, (_, idx) => idx + 1).map((volume) => {
+                  const owned = ownedSet.has(volume);
+                  return (
+                    <button
+                      key={volume}
+                      onClick={() => toggleVolume(volume)}
+                      className={`min-w-[44px] rounded-full border px-3 py-2 text-sm font-semibold transition ${
+                        owned
+                          ? "border-accent bg-accent text-white shadow-[0_10px_20px_-16px_rgba(255,61,139,0.8)]"
+                          : "neo-select text-ink/80 hover:border-accent/60"
+                      }`}
+                    >
+                      {volume}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </section>
     </div>

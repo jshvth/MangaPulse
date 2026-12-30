@@ -8,7 +8,7 @@ type CollectionContextValue = {
   loading: boolean;
   error: string | null;
   addEntry: (entry: SearchResult, ownedVolumes: number) => Promise<void>;
-  updateOwned: (id: string, ownedVolumes: number) => Promise<void>;
+  updateOwned: (id: string, ownedVolumes: number) => Promise<boolean>;
   updateStatus: (id: string, status: MangaEntry["status"]) => Promise<void>;
   removeEntry: (id: string) => Promise<void>;
 };
@@ -173,6 +173,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
   };
 
   const updateOwned = async (id: string, ownedVolumes: number) => {
+    if (!user) return false;
     setError(null);
     const { data: updated, error: updateError } = await supabase
       .from("user_mangas")
@@ -183,12 +184,13 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
 
     if (updateError) {
       setError(updateError.message);
-      return;
+      return false;
     }
 
     if (updated) {
       setEntries((prev) => prev.map((item) => (item.id === id ? mapRow(updated) : item)));
     }
+    return !!updated;
   };
 
   const updateStatus = async (id: string, status: MangaEntry["status"]) => {
