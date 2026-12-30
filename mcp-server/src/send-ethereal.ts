@@ -67,9 +67,15 @@ const run = async () => {
   const successfulUserMangaIds = new Set<string>();
 
   for (const item of pending) {
-    const userId = item.user_mangas?.user_id as string | undefined;
-    const title = item.user_mangas?.title as string | undefined;
-    const volume = item.manga_releases?.volume as number | undefined;
+    const manga = Array.isArray(item.user_mangas)
+      ? item.user_mangas[0]
+      : item.user_mangas;
+    const release = Array.isArray(item.manga_releases)
+      ? item.manga_releases[0]
+      : item.manga_releases;
+    const userId = manga?.user_id as string | undefined;
+    const title = manga?.title as string | undefined;
+    const volume = release?.volume as number | undefined;
 
     if (!userId || !title) {
       await supabase

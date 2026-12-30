@@ -113,8 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const { data } = await supabase.auth.getUser();
-    const confirmed =
-      data?.user?.email_confirmed_at || (data?.user as any)?.confirmed_at;
+    const confirmed = data.user?.email_confirmed_at;
     if (!confirmed) {
       await supabase.auth.signOut();
       setError("Please confirm your email before signing in.");
@@ -136,9 +135,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const siteUrl =
       typeof window !== "undefined"
-        ? ((import.meta as any).env?.VITE_SITE_URL as string | undefined) ??
-          window.location.origin
-        : ((import.meta as any).env?.VITE_SITE_URL as string | undefined);
+        ? import.meta.env.VITE_SITE_URL ?? window.location.origin
+        : import.meta.env.VITE_SITE_URL;
     const emailRedirectTo = siteUrl ? `${siteUrl}/collection` : undefined;
     const { error: authError } = await supabase.auth.signUp({
       email,
@@ -186,7 +184,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signUp,
       signOut,
     }),
-    [session, loading, user, error]
+    [session, loading, user, error, signIn, signUp, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

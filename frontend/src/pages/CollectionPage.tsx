@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCollection } from "../context/CollectionContext";
 import { searchManga } from "../lib/search";
-import type { SearchResult } from "../lib/types";
+import type { MangaEntry, SearchResult } from "../lib/types";
 
 export function CollectionPage() {
   const {
@@ -38,7 +38,7 @@ export function CollectionPage() {
     try {
       const data = await searchManga(query);
       setResults(data);
-    } catch (err) {
+    } catch {
       setError("Could not reach the manga APIs. Try again in a moment.");
     } finally {
       setSearching(false);
@@ -234,7 +234,7 @@ export function CollectionPage() {
                     value={item.status}
                     onChange={(event) => {
                       event.stopPropagation();
-                      updateStatus(item.id, event.target.value as any);
+                      updateStatus(item.id, event.target.value as MangaEntry["status"]);
                     }}
                     onClick={(event) => event.stopPropagation()}
                   >

@@ -15,7 +15,22 @@ type CollectionContextValue = {
 
 const CollectionContext = createContext<CollectionContextValue | null>(null);
 
-function mapRow(row: any): MangaEntry {
+type UserMangaRow = {
+  id: string;
+  mal_id: number | null;
+  source: MangaEntry["source"] | null;
+  source_id: string | null;
+  title: string;
+  image_url: string | null;
+  source_url: string | null;
+  total_volumes: number | null;
+  current_volume: number | null;
+  needs_notification: boolean | null;
+  status: MangaEntry["status"] | null;
+  updated_at: string | null;
+};
+
+function mapRow(row: UserMangaRow): MangaEntry {
   return {
     id: row.id,
     malId: row.mal_id ?? null,
@@ -56,7 +71,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
       return;
     }
 
-    setEntries((data ?? []).map(mapRow));
+    setEntries(((data ?? []) as UserMangaRow[]).map(mapRow));
     setLoading(false);
   };
 
@@ -73,8 +88,8 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
     if (!user) return;
     setError(null);
 
-    let existing: any = null;
-    let findError: any = null;
+    let existing: UserMangaRow | null = null;
+    let findError: Error | null = null;
 
     if (entry.malId) {
       const { data, error } = await supabase
@@ -85,7 +100,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
         .eq("user_id", user.id)
         .eq("mal_id", entry.malId)
         .maybeSingle();
-      existing = data;
+      existing = data as UserMangaRow | null;
       findError = error;
     } else {
       const { data, error } = await supabase
@@ -97,7 +112,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
         .eq("source", entry.source)
         .eq("source_id", entry.sourceId)
         .maybeSingle();
-      existing = data;
+      existing = data as UserMangaRow | null;
       findError = error;
     }
 
@@ -156,7 +171,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
       return;
     }
 
-    setEntries((prev) => [mapRow(inserted), ...prev]);
+    setEntries((prev) => [mapRow(inserted as UserMangaRow), ...prev]);
   };
 
   const updateOwned = async (id: string, ownedVolumes: number) => {

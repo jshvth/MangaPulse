@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useCollection } from "../context/CollectionContext";
 import { getJikanMangaStats } from "../lib/jikan";
 import { supabase } from "../lib/supabaseClient";
+import type { MangaEntry } from "../lib/types";
 
 type ReleaseEntry = {
   id: string;
@@ -21,6 +22,15 @@ type PlaceEntry = {
   lon: number;
   distanceKm?: number;
   osmUrl?: string;
+};
+
+type OverpassElement = {
+  type: string;
+  id: number;
+  lat?: number;
+  lon?: number;
+  center?: { lat?: number; lon?: number };
+  tags?: Record<string, string>;
 };
 
 export function MangaDetailPage() {
@@ -53,7 +63,7 @@ export function MangaDetailPage() {
   const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(
     null
   );
-  const amazonDomain = (import.meta as any).env?.VITE_AMAZON_DOMAIN as string | undefined;
+  const amazonDomain = import.meta.env.VITE_AMAZON_DOMAIN;
   const OVERPASS_ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
@@ -178,17 +188,6 @@ export function MangaDetailPage() {
     };
   }, [entry?.malId]);
 
-  if (!entry) {
-    return (
-      <div className="glass-card rounded-3xl p-8 text-center">
-        <p className="text-sm text-ink/60">Manga not found.</p>
-        <Link to="/collection" className="btn-ghost mt-4">
-          Back to collection
-        </Link>
-      </div>
-    );
-  }
-
   const resolvedAmazonDomain = useMemo(() => {
     if (amazonDomain) return amazonDomain.replace(/^https?:\/\//, "");
     if (typeof navigator === "undefined") return "amazon.de";
@@ -202,6 +201,17 @@ export function MangaDetailPage() {
     if (locale.startsWith("es")) return "amazon.es";
     return "amazon.de";
   }, [amazonDomain]);
+
+  if (!entry) {
+    return (
+      <div className="glass-card rounded-3xl p-8 text-center">
+        <p className="text-sm text-ink/60">Manga not found.</p>
+        <Link to="/collection" className="btn-ghost mt-4">
+          Back to collection
+        </Link>
+      </div>
+    );
+  }
 
   const amazonUrl = `https://${resolvedAmazonDomain}/s?k=${encodeURIComponent(
     `${entry.title} manga`
@@ -432,7 +442,7 @@ export function MangaDetailPage() {
       const { data } = await fetchOverpass(query);
       const elements = Array.isArray(data?.elements) ? data.elements : [];
       const mapped: PlaceEntry[] = elements
-        .map((element: any) => {
+        .map((element: OverpassElement) => {
           const elementLat = element.lat ?? element.center?.lat;
           const elementLon = element.lon ?? element.center?.lon;
           if (typeof elementLat !== "number" || typeof elementLon !== "number") {
@@ -592,7 +602,9 @@ export function MangaDetailPage() {
                 <select
                   className="neo-select rounded-2xl px-3 py-3 text-sm"
                   value={entry.status}
-                  onChange={(event) => updateStatus(entry.id, event.target.value as any)}
+                  onChange={(event) =>
+                    updateStatus(entry.id, event.target.value as MangaEntry["status"])
+                  }
                 >
                   <option value="reading">Reading</option>
                   <option value="completed">Completed</option>

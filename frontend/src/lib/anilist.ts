@@ -22,6 +22,15 @@ const SEARCH_QUERY = `
   }
 `;
 
+type AniListMedia = {
+  id: number;
+  idMal: number | null;
+  title?: { romaji?: string | null; english?: string | null };
+  coverImage?: { large?: string | null };
+  siteUrl?: string | null;
+  volumes?: number | null;
+};
+
 export async function searchAniList(query: string, limit = 6): Promise<SearchResult[]> {
   if (!query.trim()) return [];
   const res = await fetch(ANILIST_ENDPOINT, {
@@ -40,9 +49,10 @@ export async function searchAniList(query: string, limit = 6): Promise<SearchRes
     throw new Error("AniList request failed");
   }
 
-  const body = await res.json();
-  const media = body?.data?.Page?.media ?? [];
-  return media.map((item: any) => ({
+  const body: { data?: { Page?: { media?: AniListMedia[] | null } } } =
+    await res.json();
+  const media = body.data?.Page?.media ?? [];
+  return media.map((item) => ({
     source: "anilist",
     sourceId: String(item.id),
     malId: item.idMal ?? null,
