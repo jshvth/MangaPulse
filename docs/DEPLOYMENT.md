@@ -24,6 +24,9 @@ After setting variables, trigger a new deploy.
 - Migrations live in `supabase/migrations/`
 - Edge function lives in `supabase/functions/release-check/`
 - Cron schedule SQL in `supabase/cron/release_check.sql`
+- Apply pending migrations and deploy the Edge Function after linking the Supabase CLI to the project.
+- Set a random `MP_CRON_SECRET` Edge Function secret. Store the same value, the project URL, and the publishable key in Supabase Vault, then run `supabase/cron/release_check.sql`.
+- Platform JWT verification is disabled for this function; its handler checks the private cron header itself.
 - Data sources: Jikan + AniList
 - Optional: `GOOGLE_BOOKS_API_KEY` (release date lookup)
  - Auth: add your Vercel URL to **Redirect URLs** in Supabase Auth settings

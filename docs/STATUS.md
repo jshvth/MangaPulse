@@ -2,6 +2,13 @@
 
 This document summarizes what is implemented, what is not fully working yet (and why), plus the alternatives currently in place.
 
+**Live deployment check**
+- The app build and public Supabase endpoints have been checked locally.
+- The live project currently allows anonymous reads from `user_profiles`; migration `0017_authenticated_profile_reads.sql` closes that access.
+- Migration `0017` also enables signed-in community members to read follow relationships. Migration `0019` adds the update policy required when the volume checklist upserts an already-owned volume.
+- The Release Function endpoint requires a valid JWT. The cron SQL now uses the service-role JWT from Vault; the deployed schedule and secrets still need to be verified/applied.
+- The Supabase CLI is not authenticated in this workspace, so the migration, Edge Function deploy, secrets, and cron job cannot be changed or verified remotely here.
+
 **Related Feature Docs**
 - `docs/features/README.md`
 
@@ -12,7 +19,7 @@ This document summarizes what is implemented, what is not fully working yet (and
 - Search via Jikan + AniList fallback
 - Manga detail page with progress, status, and Amazon link
 - Release history view (last 10 entries from `manga_releases`)
-- 3-day cron release scan (`pg_cron` + Edge Function)
+- Release scan Edge Function and three-day per-manga check gate (deployment needs setup below)
 - Automated notifications in-app via **Pulse** badge + dropdown
 - New release flags via `needs_notification`
 - Manual upcoming release entry (volume + date)
@@ -22,6 +29,9 @@ This document summarizes what is implemented, what is not fully working yet (and
 - Public profile view with read-only collection preview (signed-in users)
 
 **Not Fully Working Yet (and Why)**
+- **Live Supabase policies and release schedule**
+  - The active project has an older policy that exposes profiles to anonymous reads and hides other users' follow rows from community views. Migrations `0017`–`0019` fix those policies and the volume-checklist upsert policy.
+  - The schedule and function secrets must be applied in Supabase; the current CLI session is not authenticated, so their live state is unverified.
 - **Email notifications**
   - Why: Resend requires a verified domain for reliable sending.
   - Current status: API integration exists in the Edge Function, but we are not using it without a verified domain.
@@ -43,7 +53,7 @@ This document summarizes what is implemented, what is not fully working yet (and
   - A local sender script can deliver test emails via Ethereal.
 
 **Current Automation Pipeline (End-to-End)**
-1. Cron runs every 3 days.
+1. Cron invokes the function daily; each manga is checked every 3 days.
 2. Edge Function scans `user_mangas`.
 3. Jikan + AniList update volumes.
 4. Google Books checks for upcoming release dates (optional).

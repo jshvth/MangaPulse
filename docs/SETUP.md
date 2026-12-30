@@ -29,23 +29,29 @@ npm run dev
 ```
 
 **Supabase (cloud)**
-1. Apply migrations
+1. Log in and link the CLI to the project, then apply migrations
 ```bash
+supabase login
+supabase link --project-ref <your-project-ref>
 supabase db push
 ```
 2. Deploy edge function
 ```bash
 supabase functions deploy release-check
 ```
-3. Run cron schedule SQL
+3. Generate a random cron secret, then set it as an Edge Function secret. Keep this value private.
 ```bash
-psql "<your-connection-string>" -f supabase/cron/release_check.sql
+openssl rand -hex 32
+supabase secrets set MP_CRON_SECRET=<the-generated-value>
 ```
+4. In Supabase SQL Editor, store `project_url`, `publishable_key`, and the same `cron_secret` in Vault as shown at the top of `supabase/cron/release_check.sql`, then run that SQL file.
+5. Add your local and production URLs to Supabase Auth Redirect URLs.
 
 **Edge Function Config**
 - `MIN_DAYS_BETWEEN_CHECKS` default is 3
 - `JIKAN_DELAY_MS` default is 500
 - Optional: `GOOGLE_BOOKS_API_KEY` for release dates
+- The cron job runs daily; the function only rechecks each manga after the configured minimum interval.
 
 **MCP Server (optional)**
 1. Install deps

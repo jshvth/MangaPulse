@@ -1,5 +1,5 @@
 // Supabase Edge Function: release-check
-// Triggered by pg_cron (every 5 days) to compare DB titles with Jikan + AniList.
+// Triggered daily by pg_cron; each manga is checked every 3 days by default.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -9,8 +9,22 @@ const json = (data: unknown, init: ResponseInit = {}) =>
     ...init,
   });
 
-const SUPABASE_URL = Deno.env.get("MP_SUPABASE_URL");
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("MP_SUPABASE_SERVICE_ROLE_KEY");
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? Deno.env.get("MP_SUPABASE_URL");
+const readServiceRoleKey = () => {
+  const legacyKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (legacyKey) return legacyKey;
+
+  try {
+    const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    if (typeof secretKeys.default === "string") return secretKeys.default;
+  } catch {
+    // Continue to the explicit compatibility secret below.
+  }
+
+  return Deno.env.get("MP_SUPABASE_SERVICE_ROLE_KEY");
+};
+const SUPABASE_SERVICE_ROLE_KEY = readServiceRoleKey();
+const MP_CRON_SECRET = Deno.env.get("MP_CRON_SECRET");
 const JIKAN_BASE_URL = Deno.env.get("JIKAN_BASE_URL") ?? "https://api.jikan.moe/v4";
 const JIKAN_DELAY_MS = Number(Deno.env.get("JIKAN_DELAY_MS") ?? 500);
 const GOOGLE_BOOKS_BASE_URL =
@@ -289,9 +303,15 @@ async function sendPendingNotifications() {
   for (const item of pending) {
     attempted += 1;
 
-    const userId = item.user_mangas?.user_id as string | undefined;
-    const title = item.user_mangas?.title as string | undefined;
-    const volume = item.manga_releases?.volume as number | undefined;
+    const manga = Array.isArray(item.user_mangas)
+      ? item.user_mangas[0]
+      : item.user_mangas;
+    const release = Array.isArray(item.manga_releases)
+      ? item.manga_releases[0]
+      : item.manga_releases;
+    const userId = manga?.user_id as string | undefined;
+    const title = manga?.title as string | undefined;
+    const volume = release?.volume as number | undefined;
 
     if (!userId || !title) {
       failed += 1;
@@ -372,10 +392,20 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "Use POST" }, { status: 405 });
   }
 
+  if (!MP_CRON_SECRET) {
+    console.error("Missing MP_CRON_SECRET");
+    return json({ ok: false, error: "Function is not configured" }, { status: 500 });
+  }
+
+  const suppliedCronSecret = req.headers.get("x-mangapulse-cron-secret") ?? "";
+  if (suppliedCronSecret !== MP_CRON_SECRET) {
+    return json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+
   const { data: mangas, error } = await supabase
     .from("user_mangas")
     .select(
-      "id, user_id, title, mal_id, source, source_id, latest_volume, current_volume, last_checked_at"
+      "id, user_id, title, mal_id, source, source_id, source_url, latest_volume, current_volume, last_checked_at"
     );
 
   if (error) {
@@ -428,6 +458,7 @@ Deno.serve(async (req) => {
     const latestVolume = volumeCandidates.length
       ? Math.max(...volumeCandidates)
       : null;
+    const resolvedLatestVolume = latestVolume ?? manga.latest_volume;
 
     const resolvedMalId = jikan?.mal_id ?? anilist?.idMal ?? manga.mal_id ?? null;
     const resolvedSource = manga.source ?? (anilist ? "anilist" : "jikan");
@@ -435,11 +466,15 @@ Deno.serve(async (req) => {
       manga.source_id ??
       (anilist ? String(anilist.id) : resolvedMalId ? String(resolvedMalId) : null);
 
+    // The first successful scan establishes a baseline. Only a later increase
+    // represents a newly detected release and should enqueue a notification.
     const hasNew =
       latestVolume !== null &&
-      (manga.latest_volume === null || latestVolume > manga.latest_volume);
+      manga.latest_volume !== null &&
+      latestVolume > manga.latest_volume;
+    let releaseWriteFailed = false;
 
-    if (hasNew && latestVolume !== null) {
+    if (latestVolume !== null && latestVolume > (manga.latest_volume ?? 0)) {
       const start = (manga.latest_volume ?? 0) + 1;
       const end = latestVolume;
       const releaseRows = [] as Array<{
@@ -470,12 +505,17 @@ Deno.serve(async (req) => {
 
       if (!insertError && inserted?.length) {
         releasesCreated += inserted.length;
-        await enqueueNotifications(
-          inserted.map((row) => ({
-            user_manga_id: row.user_manga_id,
-            release_id: row.id,
-          }))
-        );
+        if (hasNew) {
+          await enqueueNotifications(
+            inserted.map((row) => ({
+              user_manga_id: row.user_manga_id,
+              release_id: row.id,
+            }))
+          );
+        }
+      } else if (insertError) {
+        releaseWriteFailed = true;
+        console.error("Release insert failed for manga:", manga.id, insertError);
       }
     }
 
@@ -511,13 +551,16 @@ Deno.serve(async (req) => {
     const { error: updateError } = await supabase
       .from("user_mangas")
       .update({
-        latest_volume: latestVolume,
+        latest_volume: releaseWriteFailed ? manga.latest_volume : resolvedLatestVolume,
         needs_notification: hasNew,
-        last_checked_at: new Date().toISOString(),
+        last_checked_at:
+          (jikan || anilist) && !releaseWriteFailed
+            ? new Date().toISOString()
+            : manga.last_checked_at,
         mal_id: resolvedMalId,
         source: resolvedSource,
         source_id: resolvedSourceId,
-        source_url: jikan?.url ?? anilist?.url ?? null,
+        source_url: jikan?.url ?? anilist?.url ?? manga.source_url,
       })
       .eq("id", manga.id);
 

@@ -34,6 +34,7 @@ export function PublicProfilePage() {
   const [following, setFollowing] = useState(false);
   const [followersCount, setFollowersCount] = useState(0);
   const [followLoading, setFollowLoading] = useState(false);
+  const [followError, setFollowError] = useState<string | null>(null);
   const [collection, setCollection] = useState<PublicCollectionItem[]>([]);
   const [collectionLoading, setCollectionLoading] = useState(false);
   const [collectionError, setCollectionError] = useState<string | null>(null);
@@ -154,23 +155,34 @@ export function PublicProfilePage() {
     if (!id || !user) return;
     if (isSelf) return;
     setFollowLoading(true);
+    setFollowError(null);
 
     if (following) {
-      await supabase
+      const { error: unfollowError } = await supabase
         .from("user_follows")
         .delete()
         .eq("following_id", id)
         .eq("follower_id", user.id);
+      if (unfollowError) {
+        setFollowError(unfollowError.message);
+        setFollowLoading(false);
+        return;
+      }
       setFollowing(false);
       setFollowersCount((prev) => Math.max(prev - 1, 0));
       setFollowLoading(false);
       return;
     }
 
-    await supabase.from("user_follows").insert({
+    const { error: followError } = await supabase.from("user_follows").insert({
       follower_id: user.id,
       following_id: id,
     });
+    if (followError) {
+      setFollowError(followError.message);
+      setFollowLoading(false);
+      return;
+    }
     setFollowing(true);
     setFollowersCount((prev) => prev + 1);
     setFollowLoading(false);
@@ -194,6 +206,11 @@ export function PublicProfilePage() {
 
   return (
     <div className="space-y-8">
+      {followError && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {followError}
+        </div>
+      )}
       <section className="glass-card hover-lift reveal rounded-[32px] p-6 md:p-8">
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div className="flex items-center gap-5">

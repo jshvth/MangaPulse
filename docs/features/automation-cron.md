@@ -4,7 +4,8 @@
 - Automated release checks on a schedule
 
 **Current State**
-- `pg_cron` runs every 3 days.
+- `pg_cron` invokes the function daily at 09:00 UTC.
+- The function checks each manga only after 3 days by default, and retries failed API lookups on the next daily run.
 - Edge Function `release-check`:
   - pulls all `user_mangas`
   - checks Jikan/AniList/Google Books
