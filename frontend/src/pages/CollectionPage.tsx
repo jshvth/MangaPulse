@@ -25,11 +25,6 @@ export function CollectionPage() {
     [entries]
   );
 
-  const needsCount = useMemo(
-    () => entries.filter((item) => item.needsNotification).length,
-    [entries]
-  );
-
   const totalSeries = entries.length;
 
   const handleSearch = async () => {
@@ -65,17 +60,12 @@ export function CollectionPage() {
         </div>
         <div className="flex items-center gap-3">
           {syncing && <div className="chip">Syncing library...</div>}
-          {needsCount > 0 && (
-            <div className="chip border-transparent bg-accent/10 text-accent">
-              {needsCount} updates
-            </div>
-          )}
           <div className="chip">{totalSeries} series</div>
           <div className="chip">{totalOwned} volumes</div>
         </div>
       </section>
 
-      <section className="reveal reveal-delay-1 grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+      <section className="reveal reveal-delay-1">
         <div className="glass-card hover-lift rounded-[32px] p-6 md:p-8">
           <div className="flex items-center justify-between">
             <div>
@@ -147,37 +137,6 @@ export function CollectionPage() {
           )}
         </div>
 
-        <div className="glass-card hover-lift rounded-[32px] p-6 md:p-8">
-          <p className="label">Pulse</p>
-          <h3 className="font-display text-2xl">Release readiness</h3>
-          <p className="text-sm text-ink/60">
-            Keep owned volumes accurate so the next scan is precise.
-          </p>
-          <div className="mt-6 space-y-4">
-            <div className="pulse-panel rounded-2xl p-4">
-              <p className="text-xs uppercase tracking-[0.2em] text-ink/70">
-                Next scan
-              </p>
-              <p className="mt-2 text-2xl font-semibold text-ink">In 3 days</p>
-            </div>
-            <div className="pulse-panel rounded-2xl p-4">
-              <p className="text-xs uppercase tracking-[0.2em] text-ink/70">
-                Coverage
-              </p>
-              <p className="mt-2 text-2xl font-semibold text-ink">
-                {totalSeries} series tracked
-              </p>
-            </div>
-            <div className="pulse-panel rounded-2xl p-4">
-              <p className="text-xs uppercase tracking-[0.2em] text-ink/70">
-                Updates flagged
-              </p>
-              <p className="mt-2 text-2xl font-semibold text-ink">
-                {needsCount} series
-              </p>
-            </div>
-          </div>
-        </div>
       </section>
 
       <section className="reveal reveal-delay-2 space-y-4">
@@ -213,11 +172,6 @@ export function CollectionPage() {
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
                       <p className="font-semibold text-ink">{item.title}</p>
-                      {item.needsNotification && (
-                        <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-accent">
-                          New
-                        </span>
-                      )}
                     </div>
                     <p className="text-xs text-ink/50">{progress} volumes</p>
                     <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-haze">

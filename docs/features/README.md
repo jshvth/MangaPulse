@@ -1,16 +1,10 @@
-**Feature Docs**
+# Feature documentation
 
-This folder tracks all feature-level documentation. Each feature has its own file with scope, current status, limitations, and next steps.
-
-**Index**
-- `docs/features/auth.md`
-- `docs/features/collection.md`
-- `docs/features/search-integrations.md`
-- `docs/features/release-tracking.md`
-- `docs/features/notifications.md`
-- `docs/features/automation-cron.md`
-- `docs/features/bookstores.md`
-- `docs/features/volumes.md`
-- `docs/features/profile.md`
-- `docs/features/community.md`
-- `docs/features/public-profile-collection.md`
+- `auth.md` — account sign up and sign in
+- `collection.md` — personal manga collection
+- `search-integrations.md` — manga metadata sources
+- `bookstores.md` — bookstore lookup
+- `volumes.md` — volume progress tracking
+- `profile.md` — profile settings
+- `community.md` — collector discovery and follows
+- `public-profile-collection.md` — read-only collection previews

@@ -5,15 +5,6 @@ import { getJikanMangaStats } from "../lib/jikan";
 import { supabase } from "../lib/supabaseClient";
 import type { MangaEntry } from "../lib/types";
 
-type ReleaseEntry = {
-  id: string;
-  volume: number;
-  release_date: string | null;
-  source: string | null;
-  source_url: string | null;
-  created_at: string | null;
-};
-
 type PlaceEntry = {
   id: string;
   name: string;
@@ -38,14 +29,6 @@ export function MangaDetailPage() {
   const { entries, updateOwned, updateStatus, removeEntry } = useCollection();
   const entry = entries.find((item) => String(item.id) === id);
   const [ownedInput, setOwnedInput] = useState(entry?.ownedVolumes.toString() ?? "");
-  const [releases, setReleases] = useState<ReleaseEntry[]>([]);
-  const [releasesLoading, setReleasesLoading] = useState(false);
-  const [releasesError, setReleasesError] = useState<string | null>(null);
-  const [upcomingVolume, setUpcomingVolume] = useState("");
-  const [upcomingDate, setUpcomingDate] = useState("");
-  const [upcomingSaving, setUpcomingSaving] = useState(false);
-  const [upcomingNotice, setUpcomingNotice] = useState<string | null>(null);
-  const [upcomingError, setUpcomingError] = useState<string | null>(null);
   const [ownedSet, setOwnedSet] = useState<Set<number>>(new Set());
   const [volumeLoading, setVolumeLoading] = useState(false);
   const [volumeError, setVolumeError] = useState<string | null>(null);
@@ -79,55 +62,8 @@ export function MangaDetailPage() {
 
   const volumeMax = useMemo(() => {
     if (!entry) return 0;
-    const releaseMax = releases.length
-      ? Math.max(...releases.map((item) => item.volume ?? 0))
-      : 0;
-    return Math.max(entry.totalVolumes ?? 0, entry.ownedVolumes ?? 0, releaseMax);
-  }, [entry?.totalVolumes, entry?.ownedVolumes, releases]);
-
-  const fetchReleases = async (mangaId: string) => {
-    const { data, error } = await supabase
-      .from("manga_releases")
-      .select("id, volume, release_date, source, source_url, created_at")
-      .eq("user_manga_id", mangaId)
-      .order("volume", { ascending: false })
-      .limit(10);
-    return { data: data ?? [], error };
-  };
-
-  useEffect(() => {
-    if (!entry) return;
-    let alive = true;
-
-    const loadReleases = async () => {
-      setReleasesLoading(true);
-      setReleasesError(null);
-      const { data, error } = await fetchReleases(entry.id);
-
-      if (!alive) return;
-      if (error) {
-        setReleasesError(error.message);
-        setReleases([]);
-      } else {
-        setReleases(data ?? []);
-      }
-      setReleasesLoading(false);
-    };
-
-    loadReleases();
-    return () => {
-      alive = false;
-    };
-  }, [entry?.id]);
-
-  useEffect(() => {
-    if (!entry) return;
-    if (upcomingVolume) return;
-    const suggested = Math.max(entry.ownedVolumes, entry.totalVolumes ?? 0) + 1;
-    if (Number.isFinite(suggested) && suggested > 0) {
-      setUpcomingVolume(String(suggested));
-    }
-  }, [entry?.id, upcomingVolume]);
+    return Math.max(entry.totalVolumes ?? 0, entry.ownedVolumes ?? 0);
+  }, [entry?.totalVolumes, entry?.ownedVolumes]);
 
   useEffect(() => {
     if (!entry) return;
@@ -216,63 +152,6 @@ export function MangaDetailPage() {
   const amazonUrl = `https://${resolvedAmazonDomain}/s?k=${encodeURIComponent(
     `${entry.title} manga`
   )}`;
-
-  const releaseRows = releases.map((item) => {
-    const dateLabel = item.release_date
-      ? new Date(item.release_date).toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })
-      : "TBA";
-    return { ...item, dateLabel };
-  });
-
-  const handleSaveUpcoming = async () => {
-    if (!entry) return;
-    const volumeValue = Number(upcomingVolume);
-    if (!volumeValue || volumeValue < 1) {
-      setUpcomingError("Please enter a valid volume number.");
-      return;
-    }
-    if (!upcomingDate) {
-      setUpcomingError("Please select a release date.");
-      return;
-    }
-
-    setUpcomingSaving(true);
-    setUpcomingError(null);
-    setUpcomingNotice(null);
-
-    const { error } = await supabase
-      .from("manga_releases")
-      .upsert(
-        {
-          user_manga_id: entry.id,
-          volume: volumeValue,
-          release_date: upcomingDate,
-          source: "manual",
-          source_url: entry.url,
-        },
-        { onConflict: "user_manga_id,volume" }
-      );
-
-    if (error) {
-      setUpcomingError(error.message);
-      setUpcomingSaving(false);
-      return;
-    }
-
-    const { data, error: reloadError } = await fetchReleases(entry.id);
-    if (reloadError) {
-      setReleasesError(reloadError.message);
-    } else {
-      setReleases(data ?? []);
-    }
-
-    setUpcomingNotice("Upcoming release saved.");
-    setUpcomingSaving(false);
-  };
 
   const syncOwnedCount = async (nextSet: Set<number>) => {
     setOwnedSet(nextSet);
@@ -497,11 +376,6 @@ export function MangaDetailPage() {
                 <p className="text-sm text-ink/60">
                   {entry.totalVolumes ? `${entry.totalVolumes} volumes total` : "Volumes unknown"}
                 </p>
-                {entry.needsNotification && (
-                  <span className="mt-3 inline-flex rounded-full bg-accent/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">
-                    New release detected
-                  </span>
-                )}
               </div>
               <div className="flex flex-wrap gap-3">
                 {entry.url && (
@@ -620,51 +494,6 @@ export function MangaDetailPage() {
               </div>
             </div>
 
-            <div className="neo-panel rounded-3xl p-5">
-              <p className="label">Upcoming</p>
-              <p className="text-sm text-ink/60">
-                Add an announced volume and its release date.
-              </p>
-              <div className="mt-4 grid gap-3">
-                <input
-                  className="input-field"
-                  type="number"
-                  min={1}
-                  value={upcomingVolume}
-                  onChange={(event) => {
-                    setUpcomingVolume(event.target.value);
-                    setUpcomingError(null);
-                  }}
-                  placeholder="Volume #"
-                />
-                <input
-                  className="input-field date-field"
-                  type="date"
-                  value={upcomingDate}
-                  onChange={(event) => {
-                    setUpcomingDate(event.target.value);
-                    setUpcomingError(null);
-                  }}
-                />
-                <button
-                  className="btn-primary"
-                  onClick={handleSaveUpcoming}
-                  disabled={upcomingSaving}
-                >
-                  {upcomingSaving ? "Saving..." : "Save upcoming release"}
-                </button>
-                {upcomingError && (
-                  <div className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                    {upcomingError}
-                  </div>
-                )}
-                {upcomingNotice && (
-                  <div className="neo-panel rounded-2xl px-3 py-2 text-xs text-ink/70">
-                    {upcomingNotice}
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
         </div>
 
@@ -754,59 +583,6 @@ export function MangaDetailPage() {
             </div>
           </div>
 
-          <div className="glass-card hover-lift reveal reveal-delay-2 rounded-[32px] p-6 md:p-8">
-            <p className="label">Release history</p>
-            <h3 className="font-display text-2xl">Latest volumes found</h3>
-            <p className="text-sm text-ink/60">
-              Pulled from the 3-day scan. We keep the last 10 entries here.
-            </p>
-
-            <div className="mt-6 space-y-3">
-              {releasesLoading && (
-                <div className="neo-panel rounded-2xl p-4 text-sm text-ink/70">
-                  Loading release history...
-                </div>
-              )}
-              {releasesError && (
-                <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                  {releasesError}
-                </div>
-              )}
-              {!releasesLoading && !releasesError && releaseRows.length === 0 && (
-                <div className="neo-panel rounded-2xl p-4 text-sm text-ink/70">
-                  No releases found yet. The next scan should populate this.
-                </div>
-              )}
-              {releaseRows.map((item) => (
-                <div
-                  key={item.id}
-                  className="neo-panel flex items-center justify-between rounded-2xl p-4"
-                >
-                  <div>
-                    <p className="font-semibold text-ink">Vol. {item.volume}</p>
-                    <p className="text-xs text-ink/50">{item.dateLabel}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {item.source && (
-                      <span className="chip uppercase tracking-[0.2em]">
-                        {item.source}
-                      </span>
-                    )}
-                    {item.source_url && (
-                      <a
-                        className="btn-ghost"
-                        href={item.source_url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Source
-                      </a>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       </section>
 
@@ -840,8 +616,7 @@ export function MangaDetailPage() {
           )}
           {volumeMax === 0 && (
             <div className="neo-panel rounded-2xl p-4 text-sm text-ink/70">
-              Total volumes unknown. Add a total via search or use the upcoming release
-              section to build the list.
+              Total volumes are not available for this manga yet.
             </div>
           )}
           {volumeMax > 0 && (

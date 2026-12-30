@@ -1,75 +1,54 @@
-**Setup**
+# Local setup
 
-This doc covers local development for the frontend and Supabase resources.
+## Requirements
 
-**Related Feature Docs**
-- `docs/features/README.md`
+- Node.js 18 or newer and npm
+- A Supabase project with Auth enabled
 
-**Prerequisites**
-- Node.js 18+
-- npm
-- Supabase project (cloud)
-- Optional: Supabase CLI
+## Frontend
 
-**Frontend**
-1. Install deps
 ```bash
 cd frontend
 npm install
 ```
-2. Create `frontend/.env.local`
-```bash
-VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+
+Create `frontend/.env.local` with your Supabase project URL and anon key:
+
+```dotenv
+VITE_SUPABASE_URL=https://PROJECT_REF.supabase.co
+VITE_SUPABASE_ANON_KEY=your_anon_key
 VITE_SITE_URL=http://localhost:5173
 ```
-3. Run dev server
+
+Start the local site:
+
 ```bash
 npm run dev
 ```
 
-**Supabase (cloud)**
-1. Log in and link the CLI to the project, then apply migrations
+Open the URL Vite prints, usually `http://localhost:5173`.
+
+## Supabase database
+
+To link the CLI and apply pending migrations:
+
 ```bash
 supabase login
-supabase link --project-ref <your-project-ref>
+supabase link --project-ref PROJECT_REF
 supabase db push
 ```
-2. Deploy edge function
-```bash
-supabase functions deploy release-check
-```
-3. Generate a random cron secret, then set it as an Edge Function secret. Keep this value private.
-```bash
-openssl rand -hex 32
-supabase secrets set MP_CRON_SECRET=<the-generated-value>
-```
-4. In Supabase SQL Editor, store `project_url`, `publishable_key`, and the same `cron_secret` in Vault as shown at the top of `supabase/cron/release_check.sql`, then run that SQL file.
-5. Add your local and production URLs to Supabase Auth Redirect URLs.
 
-**Edge Function Config**
-- `MIN_DAYS_BETWEEN_CHECKS` default is 3
-- `JIKAN_DELAY_MS` default is 500
-- Optional: `GOOGLE_BOOKS_API_KEY` for release dates
-- The cron job runs daily; the function only rechecks each manga after the configured minimum interval.
+The migrations set up the app’s tables and access policies.
 
-**MCP Server (optional)**
-1. Install deps
+## Auth redirects
+
+In Supabase Authentication URL Configuration, add the local URL and your deployed site URL to the allowed redirect URLs. Keep `VITE_SITE_URL` aligned with the URL where the app is running.
+
+## Optional MCP server
+
 ```bash
 cd mcp-server
 npm install
-```
-2. Build and run
-```bash
 npm run build
 node dist/index.js
-```
-
-**Ethereal Test Emails (optional)**
-Use this to test the email flow without a verified domain.
-```bash
-cd mcp-server
-export SUPABASE_URL=your_supabase_url
-export SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
-npm run send:ethereal
 ```

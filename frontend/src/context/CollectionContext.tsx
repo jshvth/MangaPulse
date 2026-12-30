@@ -25,7 +25,6 @@ type UserMangaRow = {
   source_url: string | null;
   total_volumes: number | null;
   current_volume: number | null;
-  needs_notification: boolean | null;
   status: MangaEntry["status"] | null;
   updated_at: string | null;
 };
@@ -41,7 +40,6 @@ function mapRow(row: UserMangaRow): MangaEntry {
     url: row.source_url ?? null,
     totalVolumes: row.total_volumes ?? null,
     ownedVolumes: row.current_volume ?? 0,
-    needsNotification: row.needs_notification ?? false,
     status: row.status ?? "reading",
     lastUpdated: row.updated_at ?? new Date().toISOString(),
   };
@@ -60,7 +58,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
     const { data, error: fetchError } = await supabase
       .from("user_mangas")
       .select(
-        "id, title, mal_id, source, source_id, image_url, source_url, total_volumes, current_volume, needs_notification, status, updated_at"
+        "id, title, mal_id, source, source_id, image_url, source_url, total_volumes, current_volume, status, updated_at"
       )
       .eq("user_id", user.id)
       .order("updated_at", { ascending: false });
@@ -95,7 +93,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
       const { data, error } = await supabase
         .from("user_mangas")
         .select(
-          "id, title, mal_id, source, source_id, image_url, source_url, total_volumes, current_volume, needs_notification, status, updated_at"
+          "id, title, mal_id, source, source_id, image_url, source_url, total_volumes, current_volume, status, updated_at"
         )
         .eq("user_id", user.id)
         .eq("mal_id", entry.malId)
@@ -106,7 +104,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
       const { data, error } = await supabase
         .from("user_mangas")
         .select(
-          "id, title, mal_id, source, source_id, image_url, source_url, total_volumes, current_volume, needs_notification, status, updated_at"
+          "id, title, mal_id, source, source_id, image_url, source_url, total_volumes, current_volume, status, updated_at"
         )
         .eq("user_id", user.id)
         .eq("source", entry.source)

@@ -32,21 +32,9 @@ export function AuthPage() {
               A calm, precise space for your manga collection.
             </h1>
             <p className="text-white/80">
-              Track volumes, see what is missing, and get alerted when a new
-              release drops. Designed like a boutique library.
+              Track your volumes, build your collection, and share it with other
+              manga readers. Designed like a boutique library.
             </p>
-          </div>
-          <div className="grid gap-4 rounded-3xl border border-white/15 bg-white/10 p-6">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-white/80">Live pulse</p>
-              <span className="chip border-white/40 bg-white/10 text-white/90">
-                Next check in 3 days
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="h-2 w-2 rounded-full bg-accent" />
-              <p className="text-xs text-white/80">Release checks + alerts ready</p>
-            </div>
           </div>
         </div>
       </section>

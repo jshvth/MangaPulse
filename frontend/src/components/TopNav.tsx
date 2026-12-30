@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { NotificationBell } from "./NotificationBell";
 
 export function TopNav() {
   const { isAuthed, signOut, user } = useAuth();
@@ -112,7 +111,6 @@ export function TopNav() {
         </div>
         {isAuthed ? (
           <div className="flex flex-wrap items-center gap-3">
-            <NotificationBell />
             <span className="hidden text-xs text-ink/50 sm:inline">{user?.email}</span>
             <button
               onClick={async () => {

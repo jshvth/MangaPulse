@@ -1,69 +1,50 @@
 # MangaPulse
 
-MangaPulse is a KI-native web app for tracking manga collections and surfacing new releases on a 3‑day cadence. It blends Jikan + AniList data, stores your library in Supabase, and highlights new-volume signals directly in the UI.
+MangaPulse is a manga collection and community app. Create an account, find manga through Jikan and AniList, track your collection and progress, and discover other readers.
 
-**Quick Links**
-- `docs/SETUP.md` (local setup)
-- `docs/DEPLOYMENT.md` (Vercel + Supabase)
-- `docs/ARCHITECTURE.md` (system overview)
-- `docs/STATUS.md` (what’s done, blockers, alternatives)
-- `docs/features/README.md` (feature index)
+## Features
 
-**Core Features**
-- Collection dashboard with progress tracking and status
-- Jikan + AniList search with fallback logic
-- Release history, upcoming entries, and Pulse notifications
-- Supabase Auth + Postgres persistence
-- Edge Function release scan (cron)
-- Community profiles + follow system
-- Public profile view with read‑only collection preview (signed‑in users)
-- OpenStreetMap + Overpass bookstore lookup (no paid API key)
+- Supabase sign up, sign in, and persistent collection
+- Manga search using Jikan with AniList fallback
+- Collection status and volume progress tracking
+- Profiles, collector search, and follow system
+- Read-only previews of other users’ collections
+- Optional bookstore lookup with OpenStreetMap and Overpass
 
-**Data Sources**
-- Jikan (MyAnimeList data)
-- AniList GraphQL
-- Google Books (optional release dates)
-- OpenStreetMap + Overpass (bookstores)
+## Quick links
 
-**Tech Stack**
-- Frontend: React (Vite) + TypeScript + Tailwind
-- Backend: Supabase (Postgres + Auth)
-- Automation: Supabase Edge Functions + pg_cron
-- MCP: Local MCP server for DB + API tools
+- [Local setup](docs/SETUP.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Project status](docs/STATUS.md)
+- [Feature index](docs/features/README.md)
 
-**Repo Structure**
-- `frontend/` Vite React app
-- `supabase/` migrations, functions, cron SQL
-- `mcp-server/` local MCP server
-- `docs/` project docs
+## Run locally
 
-**Quickstart**
-1. Install deps
 ```bash
 cd frontend
 npm install
 ```
-2. Create `frontend/.env.local`
-```bash
+
+Create `frontend/.env.local`:
+
+```dotenv
 VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 VITE_SITE_URL=http://localhost:5173
 ```
-3. Run the app
+
+Then start Vite:
+
 ```bash
 npm run dev
 ```
 
-**Test Emails (Ethereal)**
-```bash
-cd mcp-server
-export SUPABASE_URL=your_supabase_url
-export SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
-npm run send:ethereal
-```
+The app needs a configured Supabase project. See [setup](docs/SETUP.md) and [deployment](docs/DEPLOYMENT.md).
 
-**Deploy**
-See `docs/DEPLOYMENT.md` for Vercel + Supabase settings.
+## Repository
 
-**Hosting**
-- Vercel (frontend)
+- `frontend/` React, Vite, TypeScript, and Tailwind app
+- `supabase/` database migrations and configuration
+- `mcp-server/` optional local MCP server for database and API tools
+- `docs/` setup and feature documentation

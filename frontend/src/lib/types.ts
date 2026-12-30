@@ -8,7 +8,6 @@ export type MangaEntry = {
   url: string | null;
   totalVolumes: number | null;
   ownedVolumes: number;
-  needsNotification: boolean;
   status: "reading" | "completed" | "paused" | "planned";
   lastUpdated: string;
 };
