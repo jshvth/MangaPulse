@@ -9,7 +9,6 @@ MangaPulse is a manga collection and community app. Create an account, find mang
 - Collection status and volume progress tracking
 - Profiles, collector search, and follow system
 - Read-only previews of other users’ collections
-- Optional bookstore lookup with OpenStreetMap and Overpass
 
 ## Quick links
 

@@ -9,7 +9,6 @@ MangaPulse is focused on account access, personal manga collections, and communi
 - Manga search through AniList GraphQL
 - User profiles, profile search, follow and unfollow
 - Read-only collection previews for signed-in community members
-- Optional OpenStreetMap and Overpass bookstore search
 
 ## Operations
 
@@ -20,4 +19,3 @@ Migrations remove old release and notification tables, unschedule any previous `
 ## Known limits
 
 - AniList metadata can be incomplete or inconsistent.
-- OpenStreetMap Overpass servers can rate-limit or temporarily fail.

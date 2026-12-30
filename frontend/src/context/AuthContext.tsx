@@ -115,7 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data } = await supabase.auth.getUser();
     const confirmed = data.user?.email_confirmed_at;
     if (!confirmed) {
-      await supabase.auth.signOut();
+      void supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
       setError("Please confirm your email before signing in.");
     }
   };
@@ -160,10 +160,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     setError(null);
     try {
-      const { error: authError } = await supabase.auth.signOut();
-      if (authError) {
-        setError(authError.message);
-      }
+      // Clear this browser session immediately. Server-side refresh-token
+      // revocation is best effort so a slow Auth request cannot trap the UI.
+      void supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
     } finally {
       if (typeof window !== "undefined") {
         clearSupabaseLocalSessions();

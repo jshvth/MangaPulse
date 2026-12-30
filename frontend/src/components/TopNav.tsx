@@ -116,10 +116,13 @@ export function TopNav() {
               onClick={async () => {
                 if (signingOut) return;
                 setSigningOut(true);
-                await signOut();
-                navigate("/");
-                closeMenu();
-                setSigningOut(false);
+                try {
+                  await signOut();
+                  navigate("/");
+                  closeMenu();
+                } finally {
+                  setSigningOut(false);
+                }
               }}
               className="hover:text-ink"
               disabled={signingOut}

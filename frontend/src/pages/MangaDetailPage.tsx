@@ -4,25 +4,6 @@ import { useCollection } from "../context/CollectionContext";
 import { supabase } from "../lib/supabaseClient";
 import type { MangaEntry } from "../lib/types";
 
-type PlaceEntry = {
-  id: string;
-  name: string;
-  address?: string;
-  lat: number;
-  lon: number;
-  distanceKm?: number;
-  osmUrl?: string;
-};
-
-type OverpassElement = {
-  type: string;
-  id: number;
-  lat?: number;
-  lon?: number;
-  center?: { lat?: number; lon?: number };
-  tags?: Record<string, string>;
-};
-
 export function MangaDetailPage() {
   const { id } = useParams();
   const { entries, updateOwned, updateStatus, removeEntry } = useCollection();
@@ -31,21 +12,7 @@ export function MangaDetailPage() {
   const [ownedSet, setOwnedSet] = useState<Set<number>>(new Set());
   const [volumeLoading, setVolumeLoading] = useState(false);
   const [volumeError, setVolumeError] = useState<string | null>(null);
-  const [places, setPlaces] = useState<PlaceEntry[]>([]);
-  const [placesStatus, setPlacesStatus] = useState<"idle" | "loading" | "ready" | "error">(
-    "idle"
-  );
-  const [placesError, setPlacesError] = useState<string | null>(null);
-  const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(
-    null
-  );
   const amazonDomain = import.meta.env.VITE_AMAZON_DOMAIN;
-  const OVERPASS_ENDPOINTS = [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-    "https://overpass.nchc.org.tw/api/interpreter",
-  ];
-  const OVERPASS_TIMEOUT_MS = 12000;
 
   const progress = useMemo(() => {
     if (!entry) return 0;
@@ -177,154 +144,13 @@ export function MangaDetailPage() {
     setVolumeLoading(false);
   };
 
-  const toRadians = (value: number) => (value * Math.PI) / 180;
-
-  const distanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const radius = 6371;
-    const dLat = toRadians(lat2 - lat1);
-    const dLon = toRadians(lon2 - lon1);
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(toRadians(lat1)) *
-        Math.cos(toRadians(lat2)) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
-    return radius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  };
-
-  const formatAddress = (tags: Record<string, string> | undefined) => {
-    if (!tags) return null;
-    const street = tags["addr:street"];
-    const house = tags["addr:housenumber"];
-    const city = tags["addr:city"];
-    const postcode = tags["addr:postcode"];
-    const line1 = [street, house].filter(Boolean).join(" ");
-    const line2 = [postcode, city].filter(Boolean).join(" ");
-    const full = [line1, line2].filter(Boolean).join(", ");
-    return full || null;
-  };
-
-  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  const fetchOverpass = async (query: string) => {
-    let lastError: string | null = null;
-
-    for (const endpoint of OVERPASS_ENDPOINTS) {
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        const controller = new AbortController();
-        const timer = window.setTimeout(() => controller.abort(), OVERPASS_TIMEOUT_MS);
-
-        try {
-          const response = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "content-type": "application/x-www-form-urlencoded",
-            },
-            body: new URLSearchParams({ data: query }).toString(),
-            signal: controller.signal,
-          });
-
-          if (!response.ok) {
-            lastError = `${endpoint} responded ${response.status}`;
-            continue;
-          }
-
-          const data = await response.json();
-          return { data, endpoint };
-        } catch (error) {
-          lastError = error instanceof Error ? error.message : "Request failed";
-        } finally {
-          window.clearTimeout(timer);
-        }
-
-        if (attempt === 0) {
-          await sleep(600);
-        }
-      }
-    }
-
-    throw new Error(lastError ?? "OpenStreetMap request failed.");
-  };
-
-  const handleUseLocation = async () => {
-    if (!navigator.geolocation) {
-      setPlacesStatus("error");
-      setPlacesError("Geolocation is not available in this browser.");
-      return;
-    }
-
-    setPlacesStatus("loading");
-    setPlacesError(null);
-
-    try {
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: 10000,
-        });
-      });
-
-      const lat = position.coords.latitude;
-      const lon = position.coords.longitude;
-      setUserLocation({ lat, lon });
-      const radius = 15000;
-      const query = `
-        [out:json][timeout:25];
-        (
-          node["shop"="books"](around:${radius},${lat},${lon});
-          node["amenity"="bookstore"](around:${radius},${lat},${lon});
-          way["shop"="books"](around:${radius},${lat},${lon});
-          way["amenity"="bookstore"](around:${radius},${lat},${lon});
-          relation["shop"="books"](around:${radius},${lat},${lon});
-          relation["amenity"="bookstore"](around:${radius},${lat},${lon});
-        );
-        out center 30;
-      `;
-
-      const { data } = await fetchOverpass(query);
-      const elements = Array.isArray(data?.elements) ? data.elements : [];
-      const mapped: PlaceEntry[] = elements
-        .map((element: OverpassElement) => {
-          const elementLat = element.lat ?? element.center?.lat;
-          const elementLon = element.lon ?? element.center?.lon;
-          if (typeof elementLat !== "number" || typeof elementLon !== "number") {
-            return null;
-          }
-          const name = element.tags?.name ?? "Bookstore";
-          const address = formatAddress(element.tags);
-          const distance = distanceKm(lat, lon, elementLat, elementLon);
-          const osmUrl = `https://www.openstreetmap.org/?mlat=${elementLat}&mlon=${elementLon}#map=17/${elementLat}/${elementLon}`;
-
-          return {
-            id: `${element.type}-${element.id}`,
-            name,
-            address: address ?? undefined,
-            lat: elementLat,
-            lon: elementLon,
-            distanceKm: distance,
-            osmUrl,
-          };
-        })
-        .filter(Boolean) as PlaceEntry[];
-
-      mapped.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
-      setPlaces(mapped);
-      setPlacesStatus("ready");
-    } catch {
-      setPlacesStatus("error");
-      setPlacesError(
-        "OpenStreetMap request failed. Please retry in a moment or refresh the page."
-      );
-    }
-  };
-
   return (
     <div className="space-y-8">
       <Link to="/collection" className="text-sm text-ink/60 hover:text-ink">
         ← Back to collection
       </Link>
 
-      <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+      <section>
         <div className="glass-card hover-lift reveal rounded-[32px] p-6 md:p-8">
           <div className="flex flex-col gap-6 md:flex-row md:items-center">
             <img
@@ -418,93 +244,6 @@ export function MangaDetailPage() {
           </div>
         </div>
 
-        <div className="space-y-6">
-          <div className="glass-card hover-lift reveal reveal-delay-1 rounded-[32px] p-6 md:p-8">
-            <p className="label">Nearby bookstores</p>
-            <h3 className="font-display text-2xl">Find a shop within 15km</h3>
-            <p className="text-sm text-ink/60">
-              Powered by OpenStreetMap. No API key required, just allow location access
-              to find nearby bookstores.
-            </p>
-
-          <div className="neo-panel mt-6 grid gap-3 rounded-3xl border-dashed p-5">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-ink/60">API status</span>
-              <span className="chip">
-                OpenStreetMap ready
-              </span>
-            </div>
-            <button className="btn-ghost" onClick={handleUseLocation}>
-              {placesStatus === "loading" ? "Searching nearby..." : "Use my location"}
-            </button>
-            <a
-              className="btn-primary"
-              href={
-                userLocation
-                  ? `https://www.openstreetmap.org/#map=13/${userLocation.lat}/${userLocation.lon}`
-                  : `https://www.openstreetmap.org/search?query=${encodeURIComponent(
-                      "bookstore near me"
-                    )}`
-              }
-                target="_blank"
-                rel="noreferrer"
-            >
-              Open OpenStreetMap
-            </a>
-          </div>
-          <div className="mt-6 space-y-3">
-            {placesStatus === "error" && placesError && (
-              <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                {placesError}
-              </div>
-            )}
-            {placesStatus === "ready" && places.length > 0 && (
-              <div className="grid gap-3">
-                {places.slice(0, 5).map((place) => (
-                  <div
-                    key={place.id}
-                    className="neo-panel rounded-2xl p-4"
-                  >
-                    <p className="font-semibold text-ink">{place.name}</p>
-                    {place.address && (
-                      <p className="text-xs text-ink/50">{place.address}</p>
-                    )}
-                    {typeof place.distanceKm === "number" && (
-                      <p className="text-xs text-ink/50">
-                        Approx. {place.distanceKm.toFixed(1)} km away
-                      </p>
-                    )}
-                    {place.osmUrl && (
-                      <a
-                        className="btn-ghost mt-2 inline-flex"
-                        href={place.osmUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Open in OSM
-                      </a>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-            {placesStatus === "ready" && places.length === 0 && (
-              <div className="neo-panel rounded-2xl p-4 text-sm text-ink/70">
-                No nearby bookstores were returned.
-              </div>
-            )}
-          </div>
-          <div className="mt-6 space-y-3 text-sm text-ink/60">
-            <p>Planned UX:</p>
-              <ul className="list-disc pl-5">
-                <li>Find stores within 15km radius</li>
-                <li>Show distance + open hours</li>
-                <li>Quick link to call or reserve</li>
-              </ul>
-            </div>
-          </div>
-
-        </div>
       </section>
 
       <section className="glass-card hover-lift reveal rounded-[32px] p-6 md:p-8">
