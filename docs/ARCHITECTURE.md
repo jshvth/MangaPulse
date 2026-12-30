@@ -12,7 +12,7 @@ MangaPulse is a React frontend backed by Supabase. Users sign in, search for man
 ## Data flow
 
 1. Supabase Auth manages accounts and sessions.
-2. The frontend searches Jikan and uses AniList as a fallback source.
+2. The frontend searches AniList GraphQL.
 3. Signed-in users save manga and volume progress in their Supabase collection.
 4. Profiles and follow relationships support community discovery and read-only public shelf previews.
 6. Bookstore lookup queries OpenStreetMap and Overpass from the frontend.
@@ -23,7 +23,6 @@ The main app tables include `user_mangas`, `user_profiles`, `user_follows`, and 
 
 ## External services
 
-- Jikan API (MyAnimeList data)
 - AniList GraphQL
 - OpenStreetMap + Overpass for bookstore lookup
 - Supabase Auth and Postgres

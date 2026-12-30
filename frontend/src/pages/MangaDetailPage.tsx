@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useCollection } from "../context/CollectionContext";
-import { getJikanMangaStats } from "../lib/jikan";
 import { supabase } from "../lib/supabaseClient";
 import type { MangaEntry } from "../lib/types";
 
@@ -32,12 +31,6 @@ export function MangaDetailPage() {
   const [ownedSet, setOwnedSet] = useState<Set<number>>(new Set());
   const [volumeLoading, setVolumeLoading] = useState(false);
   const [volumeError, setVolumeError] = useState<string | null>(null);
-  const [malStats, setMalStats] = useState<{
-    score: number | null;
-    popularity: number | null;
-  } | null>(null);
-  const [malLoading, setMalLoading] = useState(false);
-  const [malError, setMalError] = useState<string | null>(null);
   const [places, setPlaces] = useState<PlaceEntry[]>([]);
   const [placesStatus, setPlacesStatus] = useState<"idle" | "loading" | "ready" | "error">(
     "idle"
@@ -93,36 +86,6 @@ export function MangaDetailPage() {
       alive = false;
     };
   }, [entry?.id]);
-
-  useEffect(() => {
-    if (!entry?.malId) {
-      setMalStats(null);
-      return;
-    }
-
-    let alive = true;
-    setMalLoading(true);
-    setMalError(null);
-
-    getJikanMangaStats(entry.malId)
-      .then((stats) => {
-        if (!alive) return;
-        setMalStats({ score: stats.score, popularity: stats.popularity });
-      })
-      .catch(() => {
-        if (!alive) return;
-        setMalError("Could not load MAL stats.");
-        setMalStats(null);
-      })
-      .finally(() => {
-        if (!alive) return;
-        setMalLoading(false);
-      });
-
-    return () => {
-      alive = false;
-    };
-  }, [entry?.malId]);
 
   const resolvedAmazonDomain = useMemo(() => {
     if (amazonDomain) return amazonDomain.replace(/^https?:\/\//, "");
@@ -380,7 +343,7 @@ export function MangaDetailPage() {
               <div className="flex flex-wrap gap-3">
                 {entry.url && (
                   <a className="btn-ghost" href={entry.url} target="_blank" rel="noreferrer">
-                    MAL page
+                    AniList page
                   </a>
                 )}
                 <a className="btn-primary" href={amazonUrl} target="_blank" rel="noreferrer">
@@ -412,48 +375,6 @@ export function MangaDetailPage() {
                     {entry.ownedVolumes}/{entry.totalVolumes ?? "?"}
                   </p>
                 </div>
-              </div>
-            </div>
-
-            <div className="neo-panel rounded-3xl p-5">
-              <p className="label">MAL stats</p>
-              <p className="text-sm text-ink/60">Score and popularity rank.</p>
-              <div className="mt-4 grid gap-3">
-                {malLoading && (
-                  <div className="neo-panel rounded-2xl px-3 py-2 text-xs text-ink/70">
-                    Loading MAL stats...
-                  </div>
-                )}
-                {malError && (
-                  <div className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                    {malError}
-                  </div>
-                )}
-                {!malLoading && !malError && !entry.malId && (
-                  <div className="neo-panel rounded-2xl px-3 py-2 text-xs text-ink/70">
-                    No MAL ID found for this manga.
-                  </div>
-                )}
-                {!malLoading && !malError && entry.malId && (
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="neo-panel rounded-2xl px-3 py-3">
-                      <p className="text-xs uppercase tracking-[0.2em] text-ink/70">
-                        Score
-                      </p>
-                      <p className="mt-2 text-2xl font-semibold text-ink">
-                        {malStats?.score ?? "--"}
-                      </p>
-                    </div>
-                    <div className="neo-panel rounded-2xl px-3 py-3">
-                      <p className="text-xs uppercase tracking-[0.2em] text-ink/70">
-                        Pop.
-                      </p>
-                      <p className="mt-2 text-2xl font-semibold text-ink">
-                        {malStats?.popularity ? `#${malStats.popularity}` : "--"}
-                      </p>
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
 

@@ -72,7 +72,7 @@ export function CollectionPage() {
               <p className="label">Add new</p>
               <h3 className="font-display text-2xl">Search a manga</h3>
             </div>
-            <span className="chip">Jikan + AniList</span>
+            <span className="chip">AniList</span>
           </div>
           <div className="mt-6 grid gap-3 md:grid-cols-[1fr_160px_120px]">
             <input

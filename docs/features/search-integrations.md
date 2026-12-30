@@ -2,8 +2,7 @@
 
 ## Manga search
 
-- Jikan (MyAnimeList data) is the primary search source.
-- AniList GraphQL is used as a fallback for manga metadata.
+- AniList GraphQL is the manga search and metadata source.
 - Search results can be added to a signed-in user’s collection.
 
 ## Other integrations

@@ -29,4 +29,4 @@ supabase db push
 
 In Supabase Authentication URL Configuration, set the deployed site as the Site URL and add local and deployed URLs to the allowed redirect URLs. Auth, collection storage, profiles, and community features use the Supabase project configured in the frontend environment.
 
-Manga metadata comes from Jikan and AniList. Bookstore search uses OpenStreetMap and Overpass without a paid API key.
+Manga metadata comes from AniList GraphQL. Bookstore search uses OpenStreetMap and Overpass without a paid API key.

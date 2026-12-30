@@ -33,7 +33,7 @@ function mapRow(row: UserMangaRow): MangaEntry {
   return {
     id: row.id,
     malId: row.mal_id ?? null,
-    source: (row.source ?? "jikan") as MangaEntry["source"],
+    source: (row.source ?? "anilist") as MangaEntry["source"],
     sourceId: row.source_id ?? String(row.mal_id ?? row.id),
     title: row.title,
     image: row.image_url ?? null,

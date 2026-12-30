@@ -47,8 +47,8 @@ const tools = [
     },
   },
   {
-    name: "jikan_search",
-    description: "Search manga titles via Jikan API.",
+    name: "anilist_search",
+    description: "Search manga titles via the AniList GraphQL API.",
     inputSchema: {
       type: "object",
       properties: {
@@ -123,18 +123,34 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           content: [{ type: "text", text: JSON.stringify(limited, null, 2) + note }],
         };
       }
-      case "jikan_search": {
+      case "anilist_search": {
         const title = String(args?.title ?? "");
         const limit = Number(args?.limit ?? 5);
         if (!title) throw new Error("Missing title argument");
-        const url = `https://api.jikan.moe/v4/manga?q=${encodeURIComponent(
-          title
-        )}&limit=${Number.isFinite(limit) ? limit : 5}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`Jikan request failed: ${res.status}`);
+        const query = `query ($search: String, $perPage: Int) {
+          Page(perPage: $perPage) {
+            media(search: $search, type: MANGA, sort: [SEARCH_MATCH]) {
+              id
+              idMal
+              title { romaji english }
+              coverImage { large }
+              siteUrl
+              volumes
+            }
+          }
+        }`;
+        const res = await fetch("https://graphql.anilist.co", {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({
+            query,
+            variables: { search: title, perPage: Number.isFinite(limit) ? limit : 5 },
+          }),
+        });
+        if (!res.ok) throw new Error(`AniList request failed: ${res.status}`);
         const body = await res.json();
         return {
-          content: [{ type: "text", text: JSON.stringify(body?.data ?? [], null, 2) }],
+          content: [{ type: "text", text: JSON.stringify(body?.data?.Page?.media ?? [], null, 2) }],
         };
       }
       case "read_file": {

@@ -1,6 +1,6 @@
 # MCP Server
 
-Lokaler MCP-Server mit Tools fuer Datenbankzugriff, Jikan API und Dateisystem.
+Lokaler MCP-Server mit Tools fuer Datenbankzugriff, AniList GraphQL und Dateisystem.
 
 ## Voraussetzungen
 
@@ -28,7 +28,7 @@ Passe `SUPABASE_DB_URL` und `MCP_WORKSPACE_ROOT` an.
 
 - `db_list_tables`
 - `db_query`
-- `jikan_search`
+- `anilist_search`
 - `read_file`
 - `write_file`
 - `list_dir`

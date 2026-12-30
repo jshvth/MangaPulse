@@ -1,7 +1,7 @@
 export type MangaEntry = {
   id: string;
   malId: number | null;
-  source: "jikan" | "anilist";
+  source: "anilist";
   sourceId: string;
   title: string;
   image: string | null;
@@ -13,7 +13,7 @@ export type MangaEntry = {
 };
 
 export type SearchResult = {
-  source: "jikan" | "anilist";
+  source: "anilist";
   sourceId: string;
   malId: number | null;
   title: string;

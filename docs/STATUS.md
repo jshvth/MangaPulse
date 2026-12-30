@@ -6,7 +6,7 @@ MangaPulse is focused on account access, personal manga collections, and communi
 
 - Supabase sign up, sign in, and sign out
 - Persistent collection with manga status and volume progress
-- Manga search through Jikan with AniList fallback
+- Manga search through AniList GraphQL
 - User profiles, profile search, follow and unfollow
 - Read-only collection previews for signed-in community members
 - Optional OpenStreetMap and Overpass bookstore search
@@ -19,6 +19,5 @@ Migrations remove old release and notification tables, unschedule any previous `
 
 ## Known limits
 
-- Jikan and AniList metadata can be incomplete or inconsistent.
+- AniList metadata can be incomplete or inconsistent.
 - OpenStreetMap Overpass servers can rate-limit or temporarily fail.
-- Release dates are entered manually; they are not discovered or checked automatically.
